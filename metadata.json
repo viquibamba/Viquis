@@ -1,0 +1,6 @@
+{
+  "name": "Viquis",
+  "description": "Viquis es tu asistente de inteligencia artificial en la web con conversación fluida, modos de pensamiento, memoria persistente, organización de chats y búsqueda en vivo.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Preferences and workspace profile belonging to a single authenticated Viquis user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owning Firebase Auth user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google profile.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "greetingName": {
+          "type": "string",
+          "description": "Custom greeting name shown after 'Hola, '.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "HTTPS avatar URL from Google profile.",
+          "maxLength": 500
+        },
+        "plan": {
+          "type": "string",
+          "description": "Subscription tier label.",
+          "enum": ["free", "pro", "plus", "lite", "ultra", "premium", "hacker", "admin"]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Active reasoning mode.",
+          "enum": ["rapido", "equilibrado", "profundo"]
+        },
+        "persona": {
+          "type": "string",
+          "description": "Active AI assistant persona.",
+          "enum": ["asistente", "tutor", "programador", "creativo"]
+        },
+        "imageCount": {
+          "type": "integer",
+          "description": "Counter of analyzed/uploaded images according to active subscription tier."
+        },
+        "safetyEnabled": {
+          "type": "boolean",
+          "description": "Whether safety guidelines prompt injection is active."
+        },
+        "webSearchEnabled": {
+          "type": "boolean",
+          "description": "Whether Google Search grounding tool is enabled."
+        },
+        "urlContextEnabled": {
+          "type": "boolean",
+          "description": "Whether URL context tool is enabled."
+        },
+        "memoryEnabled": {
+          "type": "boolean",
+          "description": "Whether saved AI memories are injected into chats."
+        },
+        "adminVerified": {
+          "type": "boolean",
+          "description": "Verified badge flag strictly reserved for the verified admin account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "greetingName",
+        "plan",
+        "mode",
+        "persona",
+        "imageCount",
+        "safetyEnabled",
+        "webSearchEnabled",
+        "urlContextEnabled",
+        "memoryEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatFolder": {
+      "title": "ChatFolder",
+      "description": "User-created folder for organizing Viquis conversations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "enum": ["purple", "blue", "amber", "emerald", "rose", "neutral"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "color", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A conversation thread in Viquis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "folderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["rapido", "equilibrado", "profundo"]
+        },
+        "persona": {
+          "type": "string",
+          "enum": ["asistente", "tutor", "programador", "creativo"]
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "mode", "persona", "pinned", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message inside a Viquis conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "attachmentNames": {
+          "type": "array",
+          "description": "Bounded list of up to 10 attached file names (each <= 120 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "chatId", "role", "text", "createdAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Persistent user preference or fact remembered by Viquis AI.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["preferencia", "proyecto", "estilo", "dato"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "content", "category", "active", "createdAt", "updatedAt"]
+    },
+    "StoryboardItem": {
+      "title": "StoryboardItem",
+      "description": "AI-generated video storyboard created from gallery images.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "totalDuration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "scenesCount": {
+          "type": "integer"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "style", "totalDuration", "scenesCount", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and profile document strictly owned by userId."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/ChatFolder" },
+      "description": "Private conversation folders owned by userId."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Private conversation threads owned by userId."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's private conversation thread."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Private AI memories used to personalize Viquis responses."
+    },
+    "/users/{userId}/storyboards/{storyboardId}": {
+      "schema": { "$ref": "#/entities/StoryboardItem" },
+      "description": "Private AI gallery-to-video storyboards saved by the user."
+    }
+  }
+}

@@ -1,0 +1,265 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdminEmail() {
+      return isVerified() && request.auth.token.email == 'viquibamba@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https://.*'));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'displayName', 'greetingName', 'plan', 'mode', 'persona',
+        'imageCount', 'safetyEnabled', 'webSearchEnabled', 'urlContextEnabled',
+        'memoryEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'displayName', 'greetingName', 'photoUrl', 'plan', 'mode', 'persona',
+        'imageCount', 'safetyEnabled', 'webSearchEnabled', 'urlContextEnabled',
+        'memoryEnabled', 'adminVerified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.greetingName is string && data.greetingName.size() >= 1 && data.greetingName.size() <= 40 &&
+      (!('photoUrl' in data) || isValidOptionalUrl(data.photoUrl)) &&
+      data.plan is string && data.plan in ['free', 'pro', 'plus', 'lite', 'ultra', 'premium', 'hacker', 'admin'] &&
+      data.mode is string && data.mode in ['rapido', 'equilibrado', 'profundo'] &&
+      data.persona is string && data.persona in ['asistente', 'tutor', 'programador', 'creativo'] &&
+      data.imageCount is int && data.imageCount >= 0 && data.imageCount <= 3000000 &&
+      data.safetyEnabled is bool &&
+      data.webSearchEnabled is bool &&
+      data.urlContextEnabled is bool &&
+      data.memoryEnabled is bool &&
+      (!('adminVerified' in data) || data.adminVerified is bool) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'color', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'name', 'color', 'createdAt', 'updatedAt']) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+      data.color is string && data.color in ['purple', 'blue', 'amber', 'emerald', 'rose', 'neutral'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChat(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'mode', 'persona', 'pinned', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'title', 'folderId', 'mode', 'persona', 'pinned', 'createdAt', 'updatedAt']) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      (!('folderId' in data) || (data.folderId is string && data.folderId.size() <= 128 && (data.folderId == '' || isValidId(data.folderId)))) &&
+      data.mode is string && data.mode in ['rapido', 'equilibrado', 'profundo'] &&
+      data.persona is string && data.persona in ['asistente', 'tutor', 'programador', 'creativo'] &&
+      data.pinned is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId, chatId) {
+      return data.keys().hasAll(['ownerId', 'chatId', 'role', 'text', 'createdAt']) &&
+      data.keys().hasOnly(['ownerId', 'chatId', 'role', 'text', 'attachmentNames', 'createdAt']) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.chatId is string && data.chatId == chatId &&
+      data.role is string && data.role in ['user', 'assistant'] &&
+      data.text is string && data.text.size() >= 0 && data.text.size() <= 20000 &&
+      (!('attachmentNames' in data) || (
+        data.attachmentNames is list &&
+        data.attachmentNames.size() <= 10 &&
+        (data.attachmentNames.size() == 0 || (data.attachmentNames[0] is string && data.attachmentNames[0].size() <= 120))
+      )) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'content', 'category', 'active', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'content', 'category', 'active', 'createdAt', 'updatedAt']) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 500 &&
+      data.category is string && data.category in ['preferencia', 'proyecto', 'estilo', 'dato'] &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStoryboard(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'style', 'totalDuration', 'scenesCount', 'summary', 'createdAt']) &&
+      data.keys().hasOnly(['ownerId', 'title', 'style', 'totalDuration', 'scenesCount', 'summary', 'createdAt']) &&
+      data.ownerId is string && data.ownerId == userId &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.style is string && data.style.size() >= 1 && data.style.size() <= 60 &&
+      data.totalDuration is string && data.totalDuration.size() >= 1 && data.totalDuration.size() <= 40 &&
+      data.scenesCount is int && data.scenesCount >= 1 && data.scenesCount <= 20 &&
+      data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 8000 &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().plan == 'free' &&
+        (!('adminVerified' in incoming()) || incoming().adminVerified == false) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().plan == existing().plan &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'greetingName', 'photoUrl', 'mode', 'persona',
+              'imageCount', 'safetyEnabled', 'webSearchEnabled', 'urlContextEnabled',
+              'memoryEnabled', 'updatedAt'
+            ])
+          ) ||
+          (
+            isAdminEmail() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['adminVerified', 'updatedAt'])
+          ) ||
+          (
+            isAdminEmail() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'updatedAt'])
+          )
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Folders subcollection
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(folderId) &&
+          isValidFolder(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) &&
+          isValidId(folderId) &&
+          isValidFolder(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(folderId);
+      }
+
+      // Chats subcollection
+      match /chats/{chatId} {
+        allow get: if isOwner(userId) && isValidId(chatId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(chatId) &&
+          isValidChat(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) &&
+          isValidId(chatId) &&
+          isValidChat(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['folderId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'persona', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(chatId);
+
+        // Messages subcollection (Master Gate checks parent chat ownership)
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(chatId) && isValidId(messageId) &&
+            get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid &&
+            exists(/databases/$(database)/documents/users/$(userId)/chats/$(chatId));
+          allow create: if isOwner(userId) &&
+            isValidId(chatId) &&
+            isValidId(messageId) &&
+            isValidMessage(incoming(), userId, chatId) &&
+            incoming().createdAt == request.time &&
+            get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(chatId) && isValidId(messageId) &&
+            get(/databases/$(database)/documents/users/$(userId)/chats/$(chatId)).data.ownerId == request.auth.uid;
+        }
+      }
+
+      // AI Memories subcollection
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemory(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      // Storyboards subcollection
+      match /storyboards/{storyboardId} {
+        allow get: if isOwner(userId) && isValidId(storyboardId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(storyboardId) &&
+          isValidStoryboard(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(storyboardId);
+      }
+    }
+  }
+}
